@@ -1,6 +1,6 @@
 module github.com/Pjurban-TOC/aqueduct-go-sdk
 
-go 1.25.4
+go 1.24.0
 
 require github.com/oapi-codegen/runtime v1.2.0
 
