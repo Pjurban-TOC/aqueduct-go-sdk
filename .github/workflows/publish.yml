@@ -2,7 +2,8 @@
 # Publish Go SDK — tag push primes the Go module proxy
 # =============================================================================
 # Go modules are published by pushing a semver tag. The proxy is not automatic —
-# the go list command primes it. SLSA Level 2 provenance via attest-build-provenance.
+# the go list command primes it. Go module provenance is inherent to the signed
+# VCS tag — attest-build-provenance is not applicable here (no binary artifact).
 # =============================================================================
 
 name: Publish Go SDK
@@ -17,11 +18,10 @@ permissions:
 
 jobs:
   publish:
-    name: Prime module proxy + SLSA provenance
+    name: Prime module proxy
     runs-on: ubuntu-latest
     permissions:
       id-token: write
-      attestations: write
       contents: read
     steps:
       - uses: actions/checkout@v4
@@ -32,10 +32,6 @@ jobs:
 
       - name: Build verification
         run: GOWORK=off go build ./...
-
-      - uses: actions/attest-build-provenance@v4.1.0
-        with:
-          subject-path: '.'
 
       - name: Prime Go module proxy
         run: |
