@@ -1,0 +1,57 @@
+# =============================================================================
+# Publish Go SDK — tag push primes the Go module proxy
+# =============================================================================
+# Go modules are published by pushing a semver tag. The proxy is not automatic —
+# the go list command primes it. SLSA Level 2 provenance via attest-build-provenance.
+# =============================================================================
+
+name: Publish Go SDK
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Prime module proxy + SLSA provenance
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Build verification
+        run: GOWORK=off go build ./...
+
+      - uses: actions/attest-build-provenance@v4.1.0
+        with:
+          subject-path: '.'
+
+      - name: Prime Go module proxy
+        run: |
+          # Retry up to 3 times — proxy may take up to 30s after tag push
+          for i in 1 2 3; do
+            GOPROXY=proxy.golang.org go list \
+              -m github.com/Pjurban-TOC/aqueduct-go-sdk@${{ github.ref_name }} \
+              && break
+            echo "Attempt $i failed, retrying in 15s..."
+            sleep 15
+          done
+        continue-on-error: true
+
+      - name: Summary
+        run: |
+          echo "## Go SDK Published" >> $GITHUB_STEP_SUMMARY
+          echo "Tag: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "Module: github.com/Pjurban-TOC/aqueduct-go-sdk" >> $GITHUB_STEP_SUMMARY
+          echo "Install: \`go get github.com/Pjurban-TOC/aqueduct-go-sdk@${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
