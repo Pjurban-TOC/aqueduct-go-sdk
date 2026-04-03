@@ -69,3 +69,34 @@ func TestClientBearerAuth(t *testing.T) {
 		t.Errorf("expected Authorization header %q, got %q", token, capturedAuth)
 	}
 }
+
+// TestClientAPIKeyHeader verifies that an API key can be injected via the
+// X-API-Key header using a RequestEditorFn.
+func TestClientAPIKeyHeader(t *testing.T) {
+	var capturedAPIKey string
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		capturedAPIKey = r.Header.Get("X-API-Key")
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer ts.Close()
+
+	const apiKey = "aq_test_key_abc123"
+
+	client, err := aqueduct.NewClientWithResponses(
+		ts.URL,
+		aqueduct.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
+			req.Header.Set("X-API-Key", apiKey)
+			return nil
+		}),
+	)
+	if err != nil {
+		t.Fatalf("unexpected error creating client: %v", err)
+	}
+
+	_, _ = client.GetJwks(context.Background())
+
+	if capturedAPIKey != apiKey {
+		t.Errorf("expected X-API-Key header %q, got %q", apiKey, capturedAPIKey)
+	}
+}
